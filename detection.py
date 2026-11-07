@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import time
 
 from models import SelfSupConNet
-from utils import plot_roc_curve
+#from utils import plot_roc_curve
 from sklearn.metrics.pairwise import laplacian_kernel, sigmoid_kernel
 from sklearn.metrics.pairwise import pairwise_kernels
 from sklearn.metrics import pairwise_distances
@@ -18,26 +18,10 @@ data_name = 'Sandiego2'
 
 
 
-
-hyperdata_path1 = './detectiondatasets/' + data_name + '/agumentation_one.mat'
-hyperdata_path2 = './detectiondatasets/' + data_name + '/agumentation_two.mat'
-gdt_path = './detectiondatasets/'+ data_name + '/groundtruth.mat'
-prior_path1 = './detectiondatasets/'+ data_name+'/target_one.mat'
-prior_path2 = './detectiondatasets/'+ data_name+'/target_two.mat'
-
-hyperdata1 = sio.loadmat(hyperdata_path1)['agumentation_one']
-hyperdata2 = sio.loadmat(hyperdata_path2)['agumentation_two']
-hyperdata1 = hyperdata1.reshape(100*100,94)
-hyperdata2 = hyperdata2.reshape(100*100,94)
-gdt = sio.loadmat(gdt_path)['groundtruth']
-gdt = gdt.reshape(-1)
-prior1 = sio.loadmat(prior_path1)['target_one']
-prior2 = sio.loadmat(prior_path2)['target_two']
-
 # Sandiego2
-hyperdata_path = './detectiondatasets/' + data_name + '/sandiego.mat'
-gdt_path = './detectiondatasets/' + data_name + './groundtruth.mat'
-prior_path = './detectiondatasets/' + data_name + './prior_target.mat'
+hyperdata_path = './data/' + '/sandiego.mat'
+gdt_path = './data/' + data_name + '/groundtruth.mat'
+prior_path = './data/' + data_name + '/prior_target.mat'
 hyperdata = sio.loadmat(hyperdata_path)['data']
 hyperdata = hyperdata.reshape(120*120,-1)
 gdt = sio.loadmat(gdt_path)['gt']
@@ -45,18 +29,6 @@ gdt = gdt.reshape(-1)
 prior = sio.loadmat(prior_path)['prior_target'].T
 prior = prior/1.0
 
-
-
-# MUUFL
-hyperdata_path = './data/' + data_name + '/data.mat'
-gdt_path = './data/' + data_name + './groundtruth.mat'
-prior_path = './data/' + data_name + './prior_target.mat'
-hyperdata = sio.loadmat(hyperdata_path)['data']
-hyperdata = hyperdata.reshape(325*220,-1)
-gdt = sio.loadmat(gdt_path)['groundtruth']
-gdt = gdt.reshape(-1)
-prior = sio.loadmat(prior_path)['prior_target'].T
-prior = prior/1.0
 
 def cos_sim(vector_1, vector_2):
     # return -20 * math.log(
@@ -90,7 +62,7 @@ detect_loader = torch.utils.data.DataLoader(detect_dataset, batch_size=1)
 model = SelfSupConNet()
 
 #Sandiego2
-ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_240_temp_0.1_trial_10/last.pth', map_location='cpu')
+ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_500_temp_0.1_trial_noSRCAM_warm/last.pth', map_location='cpu', weights_only = False)
 
 state_dict = ckpt['model']
 if torch.cuda.is_available():
@@ -169,7 +141,7 @@ min3 = np.amin(target_detector)
 target_detector = (target_detector - min3)/(max3 - min3)
 
 
-plot_roc_curve(gdt, target_detector, data_name)
+#plot_roc_curve(gdt, target_detector, data_name)
 
 # Sandiego2
 target_detector = np.reshape(target_detector, (120,120))
@@ -191,5 +163,5 @@ plt.show()
 path_target_detector = './result/' + data_name + '.mat'
 sio.savemat(path_target_detector, {'detect': target_detector})
 
-# path_feature = './detectiondatasets/' + data_name +'/feature.mat'
+# path_feature = './data/' + data_name +'/feature.mat'
 # sio.savemat(path_feature, {'feature': feature})
