@@ -6,6 +6,7 @@ import argparse
 import math
 import time
 import torch.backends.cudnn as cudnn
+from utils.SVPA import svpa_error_matrix, SVPAInstanceLoss
 
 from scipy import io as sio
 from torchvision import transforms, datasets
@@ -16,21 +17,27 @@ from utils.utils import set_optimizer, save_model
 from utils.utils import loadData
 
 class PairDataset(torch.utils.data.Dataset):
-    def __init__(self, Datapath1, Datapath2):
-        self.DataList1 = Datapath1/1.0
-        self.DataList2 = Datapath2/1.0
-        
+    def __init__(self, Datapath1, Datapath2, raw=None):
+        self.DataList1 = Datapath1 / 1.0
+        self.DataList2 = Datapath2 / 1.0
+        self.raw = raw
+
     def __getitem__(self, index):
-        index = index
-        Data = (self.DataList1[index])
-        Data2 = (self.DataList2[index])
-       
-        return torch.FloatTensor(Data), torch.FloatTensor(Data2)
+        d1 = torch.FloatTensor(self.DataList1[index])
+        d2 = torch.FloatTensor(self.DataList2[index])
+        if self.raw is None:
+            return d1, d2
+        return d1, d2, torch.FloatTensor(self.raw[index])
+
     def __len__(self):
         return len(self.DataList1)
 
 def parse_option():
     parser = argparse.ArgumentParser('argument for training')
+
+    #for physical filter
+    parser.add_argument('--svpa', action='store_true', help='enable Simulation-Verified Positive Alignment')
+    parser.add_argument('--epsilon', type=float, default=0.05, help='SVPA relative-error threshold')
 
     parser.add_argument('--print_freq', type=int, default=10,
                         help='print frequency')
@@ -144,22 +151,42 @@ def train(train_loader, model, criterion_instance, optimizer, epoch, opt):
 
     losses = AverageMeter()
 
-    for idx, (x_i, x_j) in enumerate(train_loader):
+    # for idx, (x_i, x_j) in enumerate(train_loader):
 
 
-        x_i = x_i.to('cuda')
-        x_j = x_j.to('cuda')
+    #     x_i = x_i.to('cuda')
+    #     x_j = x_j.to('cuda')
 
-        # z_i, z_j, c_i, c_j = model(x_i, x_j)
-        # loss_instance = criterion_instance(z_i, z_j)
-        # loss_cluster = criterion_cluster(c_i, c_j)
-        # loss = loss_instance + 0*loss_cluster
+    #     # z_i, z_j, c_i, c_j = model(x_i, x_j)
+    #     # loss_instance = criterion_instance(z_i, z_j)
+    #     # loss_cluster = criterion_cluster(c_i, c_j)
+    #     # loss = loss_instance + 0*loss_cluster
+
+    #     z_i, z_j = model(x_i, x_j)
+    #     loss_instance = criterion_instance(z_i, z_j)
+    #     loss = loss_instance
+
+    criterion_svpa = SVPAInstanceLoss(temperature=opt.temp).cuda() if opt.svpa else None
+
+    for idx, batch in enumerate(train_loader):
+        if opt.svpa:
+            x_i, x_j, s = batch
+        else:
+            x_i, x_j = batch
+        x_i = x_i.to('cuda'); x_j = x_j.to('cuda')
 
         z_i, z_j = model(x_i, x_j)
-        loss_instance = criterion_instance(z_i, z_j)
+
+        if opt.svpa:
+            with torch.no_grad():
+                E = svpa_error_matrix(s.cuda())          # (N, N) data-space verification
+                material_mask = E < opt.epsilon
+                material_mask.fill_diagonal_(True)
+            loss_instance = criterion_svpa(z_i, z_j, material_mask)
+        else:
+            loss_instance = criterion_instance(z_i, z_j)
         loss = loss_instance
-
-
+        # ... rest unchanged (warmup, backward, step)
         
         # warm-up learning rate
         warmup_learning_rate(opt, epoch, idx, len(train_loader), optimizer)
@@ -195,6 +222,10 @@ def main():
     data, label , agumentation_one, agumentation_two = loadData(opt.dataset)
     label = label.reshape(-1)
 
+    #for the physical filter
+    
+    raw = data.reshape(-1, data.shape[-1]) if data.ndim > 2 else data
+    assert len(raw) == len(agumentation_one), "raw spectra and AAE features are not pixel-aligned"
     #verify inputs are 64-D AAE features and pixel-aligned
     assert agumentation_one.shape == agumentation_two.shape, \
     f"paired arrays misaligned: {agumentation_one.shape} vs {agumentation_two.shape}"
@@ -207,7 +238,7 @@ def main():
   
    
 
-    train_data = PairDataset(agumentation_one, agumentation_two)
+    train_data = PairDataset(agumentation_one, agumentation_two, raw = raw if opt.svpa else None)
     train_loader = torch.utils.data.DataLoader(dataset=train_data, batch_size=opt.batch_size, shuffle=True, num_workers=opt.num_workers)
 
     
