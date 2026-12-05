@@ -101,10 +101,8 @@ def RF(image, sigma_s, sigma_r, num_iterations=3,
 
     height, width, num_channels = J.shape
 
-    # -------------------------------------------------
-    # 1. Compute horizontal and vertical derivatives
-    # -------------------------------------------------
 
+    #Compute horizontal and vertical derivatives
     dIcdx = np.diff(J, axis=1)
     dIcdy = np.diff(J, axis=0)
 
@@ -123,10 +121,7 @@ def RF(image, sigma_s, sigma_r, num_iterations=3,
     # Transpose vertical derivative
     dVdy = dVdy.T
 
-    # -------------------------------------------------
     # 2. Recursive filtering
-    # -------------------------------------------------
-
     N = num_iterations
     filtered = I.copy()
 
@@ -164,13 +159,16 @@ def RF(image, sigma_s, sigma_r, num_iterations=3,
 
 
 # Original detection output
-detection_path = "result/Sandiego2.mat"
+#for baseline detection
+#detection_path = "result/Sandiego_baseline.mat"
 
+#for SVPA detection
+detection_path = "result/Sandiego2_SVPA.mat"
 # PCA guidance image
 pca_path = "data/Sandiego2/firstpca.mat"
 
 # Separate filtered output
-output_path = ("result/Sandiego2_filtered.mat"
+output_path = ("result/Sandiego2_SVPA_filtered.mat"
 )
 
 detection_data = loadmat(detection_path)
@@ -206,10 +204,9 @@ savemat(
     {"result": result}
 )
 
-print("--------------------------------")
 print("Edge filtering completed.")
 print("Filtered shape:", result.shape)
 print("Output:", output_path)
 print("Minimum:", np.min(result))
 print("Maximum:", np.max(result))
-print("--------------------------------")
+

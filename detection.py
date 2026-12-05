@@ -62,8 +62,12 @@ detect_loader = torch.utils.data.DataLoader(detect_dataset, batch_size=1)
 model = SelfSupConNet()
 
 #Sandiego2
-ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_500_temp_0.1_trial_noSRCAM_warm/last.pth', map_location='cpu', weights_only = False)
+#ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_500_temp_0.1_trial_noSRCAM_warm/last.pth', map_location='cpu', weights_only = False)
+#run the detection first with the baseline
+#ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_240_temp_0.1_trial_baseline/last.pth', map_location='cpu', weights_only = False)
 
+#run the detection of the trial 
+ckpt = torch.load('./save/SelfCon/Sandiego2_models/SimCLR_Sandiego2_ConResNet_lr_0.05_decay_0.0001_bsz_240_temp_0.1_trial_svpa_e05/last.pth', map_location = 'cpu', weights_only = False)
 state_dict = ckpt['model']
 if torch.cuda.is_available():
     new_state_dict = {}
